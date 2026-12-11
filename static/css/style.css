@@ -91,7 +91,8 @@
   .top-user{display:none}
   #burger{display:block;background:none;border:0;color:#fff;font-size:1.6rem;line-height:1;padding:0}
   #drawer{display:flex;visibility:hidden;flex-direction:column;gap:.4rem;position:fixed;top:0;bottom:0;left:0;width:min(78vw,300px);background:#fff;padding:1.25rem 1rem;overflow-y:auto;z-index:1050;transform:translateX(-100%);transition:.25s}
-  #drawer a{padding:.5rem .75rem;color:#0047ab;font-weight:600;text-decoration:none}
+  #drawer a{display:block;padding:.5rem .75rem;color:#0047ab;font-weight:600;text-decoration:none}
+  #drawer-links{display:flex;flex-direction:column;gap:.2rem}
   #drawer .tabs{flex-direction:column;margin:.5rem 0!important}
   #drawer .tabs .nav-link{width:100%;text-align:left}
   #drawer .tabs .nav-link.active{color:#fff}
