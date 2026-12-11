@@ -466,8 +466,65 @@ def admin():
         r["days"] = (r["ends"] - date.today()).days
         r["state"] = "Expired" if r["days"] < 0 else ("Active" if r["paid_until"] and r["paid_until"] >= date.today() else "Trial")
     ship_stats = q("SELECT ship_type label, COUNT(*) n FROM ships GROUP BY ship_type ORDER BY n DESC")
+    users = q("SELECT u.id, u.role, u.full_name, u.username, u.email, u.mobile, u.is_active, u.created_at, "
+              "c.id cid, c.name company, c.company_id ccode, "
+              "(SELECT COUNT(*) FROM bookings b WHERE b.customer_id=u.id) bookings "
+              "FROM users u LEFT JOIN companies c ON c.id=u.company_id ORDER BY u.id DESC")
     return render_template("admin.html", counts=counts, companies=companies, alerts=alerts, payments=payments,
-                           money_in=m, subs=subs, ship_stats=ship_stats)
+                           money_in=m, subs=subs, ship_stats=ship_stats, users=users)
+
+
+@app.route("/admin/company/<int:cid>")
+@role_required("super_admin")
+def admin_company(cid):
+    co = q("SELECT * FROM companies WHERE id=%s", (cid,), one=True)
+    if not co:
+        abort(404)
+    sub = q("SELECT *, GREATEST(trial_end, COALESCE(paid_until, trial_end)) ends FROM subscriptions WHERE company_id=%s",
+            (cid,), one=True)
+    if sub:
+        sub["days"] = (sub["ends"] - date.today()).days
+        sub["state"] = "Expired" if sub["days"] < 0 else (
+            "Active" if sub["paid_until"] and sub["paid_until"] >= date.today() else "Trial")
+    counts = {
+        "Ships": count("SELECT COUNT(*) n FROM ships WHERE company_id=%s", (cid,)),
+        "Captains": count("SELECT COUNT(*) n FROM users WHERE company_id=%s AND role='captain'", (cid,)),
+        "Bookings": count("SELECT COUNT(*) n FROM bookings WHERE company_id=%s", (cid,)),
+        "Active voyages": count("SELECT COUNT(*) n FROM voyages WHERE company_id=%s "
+                                "AND status NOT IN ('Completed','Cancelled')", (cid,)),
+        "Completed voyages": count("SELECT COUNT(*) n FROM voyages WHERE company_id=%s AND status='Completed'", (cid,)),
+    }
+    staff = q("SELECT u.*, s.ship_id ship_code FROM users u "
+              "LEFT JOIN captain_assignments a ON a.captain_id=u.id AND a.active=1 "
+              "LEFT JOIN ships s ON s.id=a.ship_id WHERE u.company_id=%s ORDER BY u.role DESC, u.id", (cid,))
+    ships = q("SELECT s.*, cp.name port, rf.name route_from, rt.name route_to, u.full_name captain FROM ships s "
+              "LEFT JOIN ports cp ON cp.id=s.current_port_id LEFT JOIN ports rf ON rf.id=s.route_from_id "
+              "LEFT JOIN ports rt ON rt.id=s.route_to_id "
+              "LEFT JOIN captain_assignments a ON a.ship_id=s.id AND a.active=1 "
+              "LEFT JOIN users u ON u.id=a.captain_id WHERE s.company_id=%s ORDER BY s.id", (cid,))
+    bookings = q("SELECT b.*, u.id uid, u.full_name customer, sp.name src, dp.name dst FROM bookings b "
+                 "JOIN users u ON u.id=b.customer_id JOIN ports sp ON sp.id=b.source_port_id "
+                 "JOIN ports dp ON dp.id=b.dest_port_id WHERE b.company_id=%s ORDER BY b.id DESC LIMIT 50", (cid,))
+    payments = q("SELECT * FROM payments WHERE company_id=%s ORDER BY id DESC", (cid,))
+    return render_template("admin_company.html", co=co, sub=sub, counts=counts, staff=staff, ships=ships,
+                           bookings=bookings, payments=payments)
+
+
+@app.route("/admin/user/<int:uid>")
+@role_required("super_admin")
+def admin_user(uid):
+    u = q("SELECT u.*, c.name company, c.company_id ccode FROM users u "
+          "LEFT JOIN companies c ON c.id=u.company_id WHERE u.id=%s", (uid,), one=True)
+    if not u:
+        abort(404)
+    u.pop("password_hash", None)
+    bookings = q("SELECT b.*, c.id cid, c.name company, sp.name src, dp.name dst, "
+                 "(SELECT bp.status FROM booking_payments bp WHERE bp.booking_id=b.id) pay_status FROM bookings b "
+                 "JOIN companies c ON c.id=b.company_id JOIN ports sp ON sp.id=b.source_port_id "
+                 "JOIN ports dp ON dp.id=b.dest_port_id WHERE b.customer_id=%s ORDER BY b.id DESC", (uid,))
+    assignments = q("SELECT a.*, s.ship_id ship_code, s.name ship_name FROM captain_assignments a "
+                    "JOIN ships s ON s.id=a.ship_id WHERE a.captain_id=%s ORDER BY a.id DESC", (uid,))
+    return render_template("admin_user.html", u=u, bookings=bookings, assignments=assignments)
 
 
 @app.post("/admin/payments/seen")
