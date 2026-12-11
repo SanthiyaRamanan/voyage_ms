@@ -16,9 +16,9 @@
     .tab-pane{display:none}.tab-pane.on{display:block}
     table thead th{background:#e4f1fd!important;color:var(--royal);white-space:nowrap}
     .st{padding:.2rem .65rem;border-radius:20px;font-size:.75rem;font-weight:600;background:#e4f1fd;color:var(--cobalt);white-space:nowrap}
-    .st-approved,.st-completed,.st-delivered,.st-available,.st-arrived{background:#d8f1e2;color:#14683a}
-    .st-pending,.st-planned,.st-delayed,.st-awaiting-loading,.st-requested{background:#fff0cf;color:#8a5a00}
-    .st-rejected,.st-cancelled,.st-suspended,.st-inactive{background:#fde1e1;color:#a12626}
+    .st-active,.st-paid,.st-approved,.st-completed,.st-delivered,.st-available,.st-arrived{background:#d8f1e2;color:#14683a}
+    .st-trial,.st-submitted,.st-pending,.st-planned,.st-delayed,.st-awaiting-loading,.st-requested{background:#fff0cf;color:#8a5a00}
+    .st-expired,.st-failed,.st-rejected,.st-cancelled,.st-suspended,.st-inactive{background:#fde1e1;color:#a12626}
     .auth-bg{min-height:calc(100vh - 56px);background:linear-gradient(160deg,var(--royal) 0%,var(--denim) 55%,var(--maya) 100%);padding:2rem 1rem}
     .auth-card{max-width:440px;margin:0 auto}.auth-card.wide{max-width:760px}
     .timeline{list-style:none;padding-left:0;margin:0}.timeline li{border-left:3px solid var(--maya);padding:.15rem 0 .5rem .75rem;font-size:.9rem}
