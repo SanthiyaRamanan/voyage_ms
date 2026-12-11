@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import badge, stat, tabs, act %}
 {% block content %}
-{{ tabs([('overview','Overview'),('companies','Companies'),('payments','Payments' ~ (' (%d)' % alerts|length if alerts else ''))]) }}
+{{ tabs([('overview','Overview'),('companies','Companies'),('users','Users'),('payments','Payments' ~ (' (%d)' % alerts|length if alerts else ''))]) }}
 <section id="overview" class="tab-pane">
 {% if alerts %}<div class="alert alert-warning">&#128276; <b>{{ alerts|length }} new payment notification{{ '' if alerts|length == 1 else 's' }}</b>
 <ul class="mb-2">{% for p in alerts[:5] %}<li><b>{{ p.company }}</b> {{ 'paid' if p.status == 'Paid' else 'submitted a payment of' }} &#8377;{{ p.amount|inr }}{% if p.status == 'Submitted' %} (waiting for your confirmation){% endif %}</li>{% endfor %}</ul>
@@ -34,12 +34,28 @@
 <div class="table-responsive"><table class="table table-sm align-middle">
 <thead><tr><th>Company ID</th><th>Name</th><th>Location</th><th>Admin</th><th>Contact</th><th>Status</th><th>Actions</th></tr></thead><tbody>
 {% for c in companies %}<tr>
-<td>{{ c.company_id or '-' }}</td><td>{% if c.logo %}<img class="logo-sm" src="{{ url_for('company_logo', cid=c.id) }}" alt="">{% endif %}{{ c.name }}</td><td>{{ c.city }}, {{ c.country }}</td>
+<td>{{ c.company_id or '-' }}</td><td>{% if c.logo %}<img class="logo-sm" src="{{ url_for('company_logo', cid=c.id) }}" alt="">{% endif %}<a href="{{ url_for('admin_company', cid=c.id) }}">{{ c.name }}</a></td><td>{{ c.city }}, {{ c.country }}</td>
 <td>{{ c.admin_name }}<br><small class="text-muted">{{ c.admin_email }}</small></td><td>{{ c.email }}<br><small>{{ c.phone }}</small></td>
 <td>{{ badge(c.status) }}</td>
 <td>{% if c.status == 'Pending' %}{{ act(url_for('admin_company_action', cid=c.id, action='approve'), 'Approve', 'btn-primary') }} {{ act(url_for('admin_company_action', cid=c.id, action='reject'), 'Reject', 'btn-outline-danger', 'Reject this company?') }}
 {% elif c.status == 'Approved' %}{{ act(url_for('admin_company_action', cid=c.id, action='suspend'), 'Suspend', 'btn-outline-danger', 'Suspend this company?') }}
-{% elif c.status == 'Suspended' %}{{ act(url_for('admin_company_action', cid=c.id, action='reactivate'), 'Reactivate', 'btn-primary') }}{% endif %}</td>
+{% elif c.status == 'Suspended' %}{{ act(url_for('admin_company_action', cid=c.id, action='reactivate'), 'Reactivate', 'btn-primary') }}{% endif %}
+<a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin_company', cid=c.id) }}">View</a></td>
 </tr>{% else %}<tr><td colspan="7" class="text-muted">No companies have registered yet.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+<section id="users" class="tab-pane"><div class="box"><h5>All users</h5>
+<div class="row g-2 mb-2"><div class="col-md-6"><input type="search" class="form-control" placeholder="Search name, username, email, mobile or company" data-filter="#user-table"></div>
+<div class="col-md-3"><select class="form-select" data-role-filter="#user-table"><option value="">All roles</option>
+{% for r, l in [('super_admin','Super admin'),('company_admin','Company admin'),('captain','Captain'),('customer','Customer')] %}<option value="{{ r }}">{{ l }} ({{ users|selectattr('role','equalto',r)|list|length }})</option>{% endfor %}</select></div></div>
+<div class="table-responsive"><table class="table table-sm align-middle" id="user-table">
+<thead><tr><th>Name</th><th>Role</th><th>Company</th><th>Contact</th><th>Bookings</th><th>Joined</th><th>Status</th><th></th></tr></thead><tbody>
+{% for u in users %}<tr data-role="{{ u.role }}"><td><b>{{ u.full_name }}</b><br><small class="text-muted">@{{ u.username }}</small></td>
+<td>{{ u.role|replace('_',' ')|title }}</td>
+<td>{% if u.cid %}<a href="{{ url_for('admin_company', cid=u.cid) }}">{{ u.company }}</a>{% if u.ccode %}<br><small class="text-muted">{{ u.ccode }}</small>{% endif %}{% else %}-{% endif %}</td>
+<td>{{ u.email or '-' }}<br><small>{{ u.mobile or '' }}</small></td><td>{{ u.bookings if u.role == 'customer' else '-' }}</td>
+<td><small>{{ u.created_at.strftime('%d %b %Y') if u.created_at else '-' }}</small></td>
+<td>{{ badge('Active' if u.is_active else 'Inactive') }}</td>
+<td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin_user', uid=u.id) }}">View</a></td></tr>
+{% else %}<tr><td colspan="8" class="text-muted">No users yet.</td></tr>{% endfor %}
 </tbody></table></div></div></section>
 {% endblock %}
