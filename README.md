@@ -39,3 +39,10 @@ Roles: Super Admin, Company Admin, Customer, Ship Captain. Theme: blue and white
 
 ## Security notes
 Every route checks the logged-in user, role and company_id on the backend, on every request. Passwords are hashed (Werkzeug). Sessions replace JWT (simpler for server-rendered Flask).
+
+## Deploy: TiDB Cloud + Render
+1. TiDB Cloud -> create a Starter cluster -> Connect -> note host, port (4000), user, password. Use database `test` or create `voyage_db`.
+2. Push this repo to GitHub. Render -> New -> Blueprint -> pick the repo (reads `render.yaml`).
+3. Fill the env vars Render asks for: `DB_HOST`, `DB_PORT=4000`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SUPERADMIN_PASSWORD`, `UPI_ID` (optional). `DB_SSL` is already `true`.
+4. Deploy. On every start `init_db.py` creates missing tables and the Super Admin (no manual SQL). Log in as `superadmin`.
+Photos and logos are stored in the database, so they survive Render redeploys. Render free instances sleep when idle (first request is slow).

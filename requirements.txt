@@ -3,3 +3,5 @@ PyMySQL==1.1.1
 python-dotenv==1.0.1
 cryptography==43.0.1
 gunicorn==22.0.0
+segno==1.6.1
+certifi>=2024.8.30

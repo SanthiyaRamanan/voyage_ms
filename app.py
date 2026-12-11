@@ -17,9 +17,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "dev-change-me")
-app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024          # max photo size 6 MB
+app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024          # max photo size 4 MB (stored in the database)
 UPLOAD_DIR = os.path.join(app.root_path, "uploads")           # private folder, not under /static
-os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 APP_CODE = "XXX"
 SEAT_RATE = os.getenv("SEAT_RATE", "10")        # subscription: rupees per passenger seat per month
@@ -56,10 +55,11 @@ def db():
     if "db" not in g:
         kwargs = {}
         if os.getenv("DB_SSL", "").strip().lower() in ("1", "true", "yes"):
-            kwargs["ssl"] = {"ssl": {}}   # cloud MySQL (Aiven, TiDB) needs SSL
+            import certifi                # TiDB Cloud needs TLS; verify the server certificate
+            kwargs.update(ssl_ca=os.getenv("DB_SSL_CA") or certifi.where(), ssl_verify_cert=True, ssl_verify_identity=True)
         g.db = pymysql.connect(
             host=os.getenv("DB_HOST", "localhost"), port=int(os.getenv("DB_PORT", 3306)),
-            user=os.getenv("DB_USER", "root"), password=os.getenv("DB_PASSWORD", "Care123"),
+            user=os.getenv("DB_USER", "root"), password=os.getenv("DB_PASSWORD", ""),
             database=os.getenv("DB_NAME", "voyage_db"),
             cursorclass=pymysql.cursors.DictCursor, autocommit=True, **kwargs)
     return g.db
@@ -230,8 +230,18 @@ def save_photo(f):
     else:
         raise ValueError("Upload a JPG, PNG or WEBP photo.")
     name = f"{uuid.uuid4().hex}.{ext}"
-    f.save(os.path.join(UPLOAD_DIR, name))
+    # stored in the database, because the web server's disk is wiped on every deploy
+    x("INSERT INTO uploads(name, mime, data) VALUES(%s,%s,%s)",
+      (name, {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[ext], f.read()))
     return name
+
+
+def send_upload(name):
+    """Serve an upload from the database; older files may still be on disk."""
+    row = q("SELECT mime, data FROM uploads WHERE name=%s", (name,), one=True)
+    if row:
+        return Response(row["data"], mimetype=row["mime"], headers={"Cache-Control": "private, max-age=86400"})
+    return send_from_directory(UPLOAD_DIR, name)
 
 
 def go(endpoint, tab=None, msg=None, cat="success"):
@@ -242,7 +252,7 @@ def go(endpoint, tab=None, msg=None, cat="success"):
 
 @app.errorhandler(413)
 def too_large(_):
-    flash("File is too large (maximum 6 MB).", "danger")
+    flash("File is too large (maximum 4 MB).", "danger")
     return redirect(request.referrer or url_for("login"))
 
 
@@ -1384,7 +1394,7 @@ def company_logo(cid):
     c = q("SELECT logo FROM companies WHERE id=%s AND logo IS NOT NULL", (cid,), one=True)
     if not c:
         abort(404)
-    return send_from_directory(UPLOAD_DIR, c["logo"])
+    return send_upload(c["logo"])
 
 
 @app.route("/photos/<int:upid>")
@@ -1394,8 +1404,8 @@ def photo(upid):
           (upid, g.user["company_id"]), one=True)
     if not u:
         abort(404)
-    return send_from_directory(UPLOAD_DIR, u["photo"])
+    return send_upload(u["photo"])
 
 
 if __name__ == "__main__":
-    app.run(debug=True)  
+    app.run(debug=os.getenv("FLASK_DEBUG") == "1")
