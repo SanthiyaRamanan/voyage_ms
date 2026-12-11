@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import badge, stat, act %}
+{% block title %}{{ co.name }} · Sea Sync{% endblock %}
+{% block content %}
+<a href="{{ url_for('admin') }}#companies" class="btn btn-sm btn-outline-primary mb-3">&larr; All companies</a>
+<div class="box"><div class="d-flex flex-wrap gap-3 align-items-center">
+  {% if co.logo %}<img class="logo-lg" src="{{ url_for('company_logo', cid=co.id) }}" alt="">{% endif %}
+  <div class="flex-grow-1"><h4 class="mb-1">{{ co.name }} {{ badge(co.status) }}</h4>
+  <div class="text-muted">{{ co.company_type }} company &middot; Company ID: <b>{{ co.company_id or 'Not allotted' }}</b> &middot; Registered {{ co.created_at.strftime('%d %b %Y') if co.created_at else '-' }}</div></div>
+  <div>{% if co.status == 'Pending' %}{{ act(url_for('admin_company_action', cid=co.id, action='approve'), 'Approve', 'btn-primary') }} {{ act(url_for('admin_company_action', cid=co.id, action='reject'), 'Reject', 'btn-outline-danger', 'Reject this company?') }}
+  {% elif co.status == 'Approved' %}{{ act(url_for('admin_company_action', cid=co.id, action='suspend'), 'Suspend', 'btn-outline-danger', 'Suspend this company?') }}
+  {% elif co.status == 'Suspended' %}{{ act(url_for('admin_company_action', cid=co.id, action='reactivate'), 'Reactivate', 'btn-primary') }}{% endif %}</div>
+</div></div>
+<div class="row g-3 mb-3">{% for k, v in counts.items() %}{{ stat(k, v) }}{% endfor %}</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="box h-100"><h5>Company details</h5><table class="table table-sm mb-0">
+  <tr><th style="width:35%">Email</th><td>{{ co.email or '-' }}</td></tr>
+  <tr><th>Phone</th><td>{{ co.phone or '-' }}</td></tr>
+  <tr><th>Address</th><td>{{ co.address or '-' }}</td></tr>
+  <tr><th>City / Country</th><td>{{ co.city or '-' }}, {{ co.country or '-' }}</td></tr>
+  </table></div></div>
+  <div class="col-lg-6"><div class="box h-100"><h5>Subscription</h5>{% if sub %}<table class="table table-sm mb-0">
+  <tr><th style="width:35%">Plan</th><td>{{ badge(sub.state) }}</td></tr>
+  <tr><th>Trial</th><td>{{ sub.trial_start }} to {{ sub.trial_end }}</td></tr>
+  <tr><th>Paid until</th><td>{{ sub.paid_until or '-' }}</td></tr>
+  <tr><th>Days left</th><td>{{ sub.days if sub.days >= 0 else 0 }}</td></tr>
+  </table>{% else %}<p class="text-muted mb-0">No subscription yet (starts when the company is approved).</p>{% endif %}</div></div>
+</div>
+<div class="box mt-3"><h5>Users in this company</h5><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+<thead><tr><th>Name</th><th>Role</th><th>Username</th><th>Contact</th><th>Employee ID / Licence</th><th>Ship</th><th>Status</th><th></th></tr></thead><tbody>
+{% for u in staff %}<tr><td>{{ u.full_name }}</td><td>{{ u.role|replace('_',' ')|title }}</td><td>@{{ u.username }}</td><td>{{ u.email or '-' }}<br><small>{{ u.mobile or '' }}</small></td>
+<td>{{ u.employee_id or '-' }}{% if u.license_no %}<br><small>{{ u.license_no }}</small>{% endif %}</td><td>{{ u.ship_code or '-' }}</td><td>{{ badge('Active' if u.is_active else 'Inactive') }}</td>
+<td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin_user', uid=u.id) }}">View</a></td></tr>
+{% else %}<tr><td colspan="8" class="text-muted">No users.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="box"><h5>Ships</h5><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+<thead><tr><th>Ship ID</th><th>Name</th><th>Type</th><th>Capacity (t)</th><th>Port / Routine</th><th>Captain</th><th>Status</th></tr></thead><tbody>
+{% for s in ships %}<tr><td>{{ s.ship_id }}</td><td>{{ s.name }}</td><td>{{ s.ship_type or '-' }}</td><td>{{ s.capacity or '-' }}</td>
+<td>{% if s.depart_time is not none %}{{ s.route_from }} to {{ s.route_to }}<br><small>{{ s.depart_time|clock }} &rarr; {{ s.arrive_time|clock }}</small>{% else %}{{ s.port or '-' }}{% endif %}</td>
+<td>{{ s.captain or '-' }}</td><td>{{ badge(s.status) }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-muted">No ships yet.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="box"><h5>Recent bookings</h5><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+<thead><tr><th>#</th><th>Customer</th><th>Type</th><th>Route</th><th>Date</th><th>Status</th></tr></thead><tbody>
+{% for b in bookings %}<tr><td>{{ b.id }}</td><td><a href="{{ url_for('admin_user', uid=b.uid) }}">{{ b.customer }}</a></td><td>{{ b.booking_type }}</td><td>{{ b.src }} &rarr; {{ b.dst }}</td><td>{{ b.preferred_date or '-' }}</td><td>{{ badge(b.status) }}</td></tr>
+{% else %}<tr><td colspan="6" class="text-muted">No bookings yet.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="box"><h5>Subscription payments</h5><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+<thead><tr><th>Order</th><th>Amount</th><th>Months</th><th>Date</th><th>Reference</th><th>Status</th></tr></thead><tbody>
+{% for p in payments %}<tr><td>#{{ p.id }}</td><td>&#8377;{{ p.amount|inr }}</td><td>{{ p.period_months }}</td><td>{{ p.paid_at or p.created_at }}</td><td>{{ p.gateway_ref or '-' }}</td><td>{{ badge(p.status) }}</td></tr>
+{% else %}<tr><td colspan="6" class="text-muted">No payments yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}
