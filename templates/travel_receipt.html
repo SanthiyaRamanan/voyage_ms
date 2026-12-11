@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+.rc-back{color:#fff!important;font-weight:700;font-size:1.1rem;text-decoration:none;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+.rc-back:hover{text-decoration:underline}
+.rc-wrap{overflow-x:auto;padding-bottom:.5rem}
+.rc{display:flex;width:800px;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#0b1b3a}
+.rc-main,.rc-stub{background:#e4f1fb;position:relative}
+.rc-main{flex:0 0 572px;border-radius:22px 0 0 22px}
+.rc-stub{flex:1;border-radius:0 22px 22px 0;border-left:3px dashed #0b1b3a}
+.rc-main::after,.rc-stub::before{content:"";position:absolute;top:-1px;width:18px;height:18px;background:#fff;border-radius:50%;z-index:2}
+.rc-head{background:#0047ab;color:#fff;padding:18px 26px;border-radius:22px 22px 0 0;display:flex;justify-content:space-between}
+.rc-stub .rc-head{border-radius:22px 22px 0 0;display:block}
+.rc-brand{font-size:34px;font-weight:800;line-height:1}.rc-sub{font-size:15px;font-weight:700;margin-top:4px}
+.rc-no{text-align:right;font-weight:700;font-size:16px}.rc-no small{display:block;font-weight:400;font-size:14px;margin-top:14px}
+.rc-body{display:flex;gap:10px;padding:12px 14px 6px 14px}
+.rc-fields{flex:0 0 218px;display:flex;flex-direction:column;gap:7px}
+.rc-f{border:1.5px solid #0b1b3a;border-radius:9px;padding:0 9px;min-height:35px;display:flex;align-items:center;font-size:12px;background:transparent}
+.rc-f b{flex:0 0 86px;font-size:10.5px}.rc-f span{font-size:12px;line-height:1.2;word-break:break-word}.rc-f.sm span{font-size:9.5px}
+.rc-mid{flex:0 0 96px;display:flex;flex-direction:column;gap:6px;align-items:center}
+.rc-box{border:1.5px solid #0b1b3a;border-radius:11px;width:100%;text-align:center;padding:10px 4px;font-size:12px}
+.rc-box b{display:block;font-size:12px;margin-bottom:10px}.rc-box span{font-size:20px}
+.rc-status{font-weight:700;font-size:11px}
+.rc-qr{flex:1;text-align:center;font-size:11px}.rc-qr svg{width:136px;height:136px;display:block;margin:2px auto 8px}
+.rc-booked{font-size:10px;text-align:center;padding:4px 0 14px}
+.rc-stub .rc-head{font-weight:700;font-size:17px;line-height:1.25;padding-top:20px}
+.rc-list{padding:16px 14px 6px;font-size:10.5px}.rc-list div{display:flex;margin-bottom:8px}.rc-list b{flex:0 0 56px;font-size:10px}.rc-list span{word-break:break-word}
+.rc-bar{padding:2px 16px 0;text-align:center;font-size:10px}.rc-bar svg{display:block;margin:0 0 2px}
+@media print{
+  @page{size:landscape;margin:10mm}
+  body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rc-wrap{overflow:visible}.rc-main::after,.rc-stub::before{background:#fff}
+}
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 no-print">
+  <a class="rc-back" href="{{ url_for('customer') }}#trips">&larr; My trips</a>
+  <button class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+</div>
+
+<div class="rc-wrap"><div class="rc">
+  <div class="rc-main">
+    <div class="rc-head">
+      <div><div class="rc-brand">SEA SYNC</div><div class="rc-sub">TRAVEL RECEIPT</div></div>
+      <div class="rc-no">{{ rno }}<small>Carrier: {{ t.company }}</small></div>
+    </div>
+    <div class="rc-body">
+      <div class="rc-fields">
+        <div class="rc-f {{ 'sm' if pax|length > 2 }}"><b>{{ 'PASSENGER' if pax|length == 1 else 'PASSENGERS' }}</b><span>{{ pax|map(attribute='passenger_name')|join(', ') }}</span></div>
+        <div class="rc-f"><b>FROM</b><span>{{ t.src }}</span></div>
+        <div class="rc-f"><b>TO</b><span>{{ t.dst }}</span></div>
+        <div class="rc-f sm"><b>SEATS</b><span>{% for p in pax %}{{ p.seat_no }} ({{ p.seat_type }}){{ ', ' if not loop.last }}{% endfor %}</span></div>
+        <div class="rc-f"><b>TRAVEL DATE</b><span>{{ t.preferred_date }}</span></div>
+        <div class="rc-f"><b>SCHEDULE</b><span>{% if voyage %}{{ voyage.departure_date }} | ETA {{ voyage.eta }}{% else %}To be announced{% endif %}</span></div>
+      </div>
+      <div class="rc-mid">
+        <div class="rc-box"><b>Ship No.</b><span>{{ t.ship_code }}</span></div>
+        <div class="rc-status">Status: Confirmed</div>
+        <div class="rc-box"><b>Amount paid</b><span>&#8377;{{ t.amount }}</span></div>
+      </div>
+      <div class="rc-qr">{{ qr|safe }}Scan for booking details</div>
+    </div>
+    <div class="rc-booked">Booked on {{ t.paid_at.strftime('%d-%m-%Y %I:%M %p') if t.paid_at else '' }}</div>
+  </div>
+  <div class="rc-stub">
+    <div class="rc-head">PASSENGER<br>COPY</div>
+    <div class="rc-list">
+      <div><b>NO</b><span>: {{ rno }}</span></div>
+      <div><b>DATE</b><span>: {{ t.preferred_date }}</span></div>
+      <div><b>FROM</b><span>: {{ t.src }}</span></div>
+      <div><b>TO</b><span>: {{ t.dst }}</span></div>
+      <div><b>SHIP</b><span>: {{ t.ship_code }}</span></div>
+      <div><b>SEATS</b><span>: {{ pax|length }}</span></div>
+      <div><b>STATUS</b><span>: Confirmed</span></div>
+    </div>
+    <div class="rc-bar">{{ barcode|safe }}{{ rno }}</div>
+  </div>
+</div></div>
+<p class="text-center small mt-3 no-print" style="color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.7)">Carry this receipt and a photo ID when boarding. Payment ref: {{ t.gateway_ref }}</p>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block content %}
+<a href="{{ url_for('travel_ships', cid=ship.company_id, source_port_id=sp, dest_port_id=dp, travel_date=tdate) }}">&larr; Back to ships</a>
+<div class="box mt-2"><h5>{{ ship.name }} <small class="text-muted">({{ ship.ship_id }})</small></h5>
+<p class="mb-0">{{ ship.company_name }} &middot; {{ src_name.name }} to {{ dst_name.name }} &middot; {{ tdate }}</p><p class="mb-0">Departs <b>{{ dep.strftime('%I:%M %p, %d %b') }}</b> &middot; Arrives <b>{{ arr.strftime('%I:%M %p, %d %b') }}</b></p></div>
+<form method="post" action="{{ url_for('add_travel_booking') }}" id="seatform">
+<input type="hidden" name="ship_id" value="{{ ship.id }}"><input type="hidden" name="source_port_id" value="{{ sp }}">
+<input type="hidden" name="dest_port_id" value="{{ dp }}"><input type="hidden" name="travel_date" value="{{ tdate }}">
+{% for t, rows in seats.items() %}<div class="box"><h5>{{ t }} <small class="text-muted">&#8377;{{ rows[0].price }} per seat &middot; {{ seat_types[t][1] }}</small></h5>
+<div class="seat-grid">{% for r in rows %}<div class="seat"><input type="checkbox" name="seat_id" value="{{ r.id }}" id="s{{ r.id }}" data-no="{{ r.seat_no }}" data-price="{{ r.price }}" {{ 'disabled' if r.taken }}><label for="s{{ r.id }}">{{ r.seat_no }}</label></div>{% endfor %}</div></div>
+{% else %}<div class="box text-muted">This ship has no seats set up yet.</div>{% endfor %}
+<div class="box"><h5>Passenger details</h5><div id="pax" class="row g-2"><p class="text-muted mb-0">Select up to 6 seats above.</p></div>
+<div class="mt-3"><b>Total: &#8377;<span id="total">0</span></b> <button class="btn btn-primary ms-3">Continue to payment</button></div></div>
+</form>
+<script>
+(function(){
+  var boxes=[].slice.call(document.querySelectorAll('input[name=seat_id]')),pax=document.getElementById('pax'),total=document.getElementById('total');
+  function render(){
+    var on=boxes.filter(function(b){return b.checked;});
+    if(on.length>6){on[on.length-1].checked=false;on.pop();alert('You can book up to 6 seats at a time.');}
+    var keep={};[].forEach.call(pax.querySelectorAll('[data-for]'),function(r){keep[r.dataset.for]=[].map.call(r.querySelectorAll('input,select'),function(i){return i.value;});});
+    pax.innerHTML=on.length?'':'<p class="text-muted mb-0">Select up to 6 seats above.</p>';
+    var sum=0;
+    on.forEach(function(b){
+      sum+=parseFloat(b.dataset.price);var id=b.value,v=keep[id]||['','','Male'];
+      var d=document.createElement('div');d.className='row g-2 align-items-end';d.dataset.for=id;
+      d.innerHTML='<div class="col-md-2"><b>Seat '+b.dataset.no+'</b></div>'+
+      '<div class="col-md-5"><input name="name_'+id+'" class="form-control" placeholder="Passenger name" required></div>'+
+      '<div class="col-md-2"><input name="age_'+id+'" type="number" min="1" max="119" class="form-control" placeholder="Age" required></div>'+
+      '<div class="col-md-3"><select name="gender_'+id+'" class="form-select"><option>Male</option><option>Female</option><option>Other</option></select></div>';
+      pax.appendChild(d);var f=d.querySelectorAll('input,select');f[0].value=v[0];f[1].value=v[1];f[2].value=v[2]||'Male';
+    });
+    total.textContent=sum.toFixed(2);
+  }
+  boxes.forEach(function(b){b.addEventListener('change',render);});
+  document.getElementById('seatform').addEventListener('submit',function(e){if(!boxes.some(function(b){return b.checked;})){e.preventDefault();alert('Select at least one seat.');}});
+})();
+</script>
+{% endblock %}

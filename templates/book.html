@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<a href="{{ url_for('company_ships', cid=ship.company_id, capacity=weight, source_port_id=src) }}">&larr; Back to ships</a>
+<div class="box mt-2"><h5>Book {{ ship.name }} <small class="text-muted">({{ ship.ship_id }})</small></h5>
+<p class="mb-3">{{ ship.company_name }} &middot; {{ ship.ship_type }} &middot; Capacity {{ '%g' % ship.capacity }} t</p>
+<form method="post" action="{{ url_for('add_booking') }}" class="row g-2">
+  <input type="hidden" name="ship_id" value="{{ ship.id }}">
+  <div class="col-md-6"><label class="form-label small mb-0">Source port</label><select name="source_port_id" class="form-select" required><option value="">Select</option>{% for p in ports %}<option value="{{ p.id }}" {{ 'selected' if src == p.id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label small mb-0">Destination port</label><select name="dest_port_id" class="form-select" required><option value="">Select</option>{% for p in ports %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></div>
+  <div class="col-12"><label class="form-label small mb-0">Cargo description</label><input name="description" class="form-control" placeholder="What are you shipping?" required></div>
+  <div class="col-md-6"><label class="form-label small mb-0">Cargo weight (tonnes, max {{ '%g' % ship.capacity }})</label><input name="weight" type="number" step="0.01" min="0.01" max="{{ ship.capacity }}" value="{{ weight if weight else '' }}" class="form-control" required></div>
+  <div class="col-md-6"><label class="form-label small mb-0">Preferred date</label><input name="preferred_date" type="date" class="form-control" required></div>
+  <div class="col-12"><button class="btn btn-primary">Submit booking</button></div>
+</form></div>
+{% endblock %}

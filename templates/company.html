@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import badge, stat, tabs, act, vmap %}
+{% block content %}
+{% if passenger %}{{ tabs([('overview','Overview'),('ships','Ships'),('bookings','Bookings')]) }}
+{% else %}{{ tabs([('overview','Overview'),('ships','Ships'),('captains','Captains'),('assign','Assignments'),('bookings','Bookings'),('voyages','Voyages'),('updates','Captain updates')]) }}{% endif %}
+{% macro routine(s={}) %}
+<div class="col-md-2"><select name="route_from_id" class="form-select" required><option value="">From</option>{% for p in ports %}<option value="{{ p.id }}" {{ 'selected' if p.id == s.route_from_id }}>{{ p.name }}</option>{% endfor %}</select></div>
+<div class="col-md-2"><select name="route_to_id" class="form-select" required><option value="">To</option>{% for p in ports %}<option value="{{ p.id }}" {{ 'selected' if p.id == s.route_to_id }}>{{ p.name }}</option>{% endfor %}</select></div>
+<div class="col-md-2"><label class="small">Departure time</label><input type="time" name="depart_time" class="form-control" value="{{ s.depart_time|hhmm if s else '' }}" required></div>
+<div class="col-md-2"><label class="small">Arrival time</label><input type="time" name="arrive_time" class="form-control" value="{{ s.arrive_time|hhmm if s else '' }}" required></div>
+<div class="col-md-2"><label class="small">Arrives</label><select name="arrive_day" class="form-select">{% for n in range(8) %}<option value="{{ n }}" {{ 'selected' if n == s.arrive_day }}>{{ 'Same day' if n == 0 else '+%d day(s)' % n }}</option>{% endfor %}</select></div>
+{% endmacro %}
+
+<section id="overview" class="tab-pane">
+<div class="box"><h5>Your registration ID</h5><p class="fs-3 mb-1" style="color:#0047ab"><b>{{ g.user.ccode }}</b></p><small class="text-muted">Allotted automatically when the Super Admin approved your company. Captains use this ID to log in.</small></div>
+<div class="box"><h5>Company logo</h5>
+<form method="post" action="{{ url_for('change_logo') }}" enctype="multipart/form-data" class="row g-2 align-items-center">
+  <div class="col-auto">{% if g.user.clogo %}<img class="logo-lg" src="{{ url_for('company_logo', cid=g.user.company_id) }}" alt="Company logo">{% else %}<span class="text-muted">No logo yet</span>{% endif %}</div>
+  <div class="col-md-5"><input name="logo" type="file" accept="image/*" class="form-control" required></div>
+  <div class="col-auto"><button class="btn btn-primary">{{ 'Change logo' if g.user.clogo else 'Upload logo' }}</button></div>
+</form><small class="text-muted">Customers see this logo on your company card.</small></div>
+<div class="row g-3">{% for k, v in counts.items() %}{{ stat(k, v) }}{% endfor %}</div></section>
+
+<section id="ships" class="tab-pane">
+<div class="box"><h5>Add a ship</h5>
+<form method="post" action="{{ url_for('add_ship') }}" class="row g-2 align-items-end">
+  <div class="col-md-3"><input name="name" class="form-control" placeholder="Ship name" required></div>
+  <div class="col-md-2"><select name="ship_type" class="form-select">{% for t in ship_types %}<option>{{ t }}</option>{% endfor %}</select></div>
+  {% if not passenger %}<div class="col-md-2"><input name="capacity" type="number" step="0.01" min="1" class="form-control" placeholder="Capacity (t)" required></div>{% endif %}
+  {% if passenger %}{{ routine() }}{% else %}<div class="col-md-3"><select name="port_id" class="form-select" required><option value="">Current port</option>{% for p in ports %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></div>{% endif %}
+  <div class="col-md-2"><button class="btn btn-primary w-100">Add ship</button></div>
+</form><small class="text-muted">Ship ID is generated automatically from your company number.</small></div>
+<div class="box"><h5>Fleet</h5><div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>Ship ID</th><th>Name</th><th>Type</th><th>{{ 'Total seats' if passenger else 'Capacity (t)' }}</th><th>{{ 'Daily routine' if passenger else 'Current port' }}</th><th>Status</th>{% if not passenger %}<th>Captain</th>{% endif %}<th>Actions</th></tr></thead><tbody>
+{% for s in ships %}<tr><td>{{ s.ship_id }}</td><td>{{ s.name }}</td><td>{{ s.ship_type }}</td><td>{% if passenger %}{{ seat_setup.get(s.id, {}).values()|map('first')|sum }}{% else %}{{ s.capacity }}{% endif %}</td><td>{% if passenger %}{% if s.depart_time is not none %}{{ s.route_from }} to {{ s.route_to }}<br><small>{{ s.depart_time|clock }} &rarr; {{ s.arrive_time|clock }}</small>{% else %}Not set{% endif %}{% elif s.status == 'On Voyage' %}At sea (from {{ s.port }}){% else %}{{ s.port or 'Not set' }}{% endif %}</td><td>{{ badge(s.status) }}</td>{% if not passenger %}<td>{{ s.captain or '-' }}</td>{% endif %}
+<td><details><summary class="btn btn-sm btn-outline-primary">Edit</summary>
+<form method="post" action="{{ url_for('edit_ship', sid=s.id) }}" class="d-grid gap-1 mt-2">
+<input name="name" class="form-control form-control-sm" value="{{ s.name }}" required>
+<select name="ship_type" class="form-select form-select-sm">{% for t in ship_types %}<option {{ 'selected' if t == s.ship_type }}>{{ t }}</option>{% endfor %}</select>
+{% if not passenger %}<input name="capacity" type="number" step="0.01" class="form-control form-control-sm" value="{{ s.capacity }}" required>{% endif %}
+{% if not passenger and s.status != 'On Voyage' %}<select name="port_id" class="form-select form-select-sm"><option value="">Current port</option>{% for p in ports %}<option value="{{ p.id }}" {{ 'selected' if p.id == s.current_port_id }}>{{ p.name }}</option>{% endfor %}</select>{% endif %}
+<button class="btn btn-sm btn-primary">Save</button></form></details>
+{% if s.ship_type in passenger_types %}<details class="mt-1"><summary class="btn btn-sm btn-outline-primary">Routine</summary><form method="post" action="{{ url_for('ship_routine', sid=s.id) }}" class="d-grid gap-1 mt-2" style="min-width:220px">{{ routine(s) }}<button class="btn btn-sm btn-primary">Save routine</button></form></details>
+<details class="mt-1"><summary class="btn btn-sm btn-outline-primary">Seats &amp; prices</summary>
+<form method="post" action="{{ url_for('ship_seats_setup', sid=s.id) }}" class="d-grid gap-1 mt-2" style="min-width:260px">
+{% for t, info in seat_types.items() %}{% set k = t|lower|replace(' ','_') %}{% set cur = seat_setup.get(s.id, {}).get(t, (0, 0)) %}
+<div class="input-group input-group-sm"><span class="input-group-text" style="width:120px">{{ t }}</span>
+<input name="{{ k }}_count" type="number" min="0" max="500" class="form-control" value="{{ cur[0] }}" title="How many">
+<input name="{{ k }}_price" type="number" min="0" step="0.01" class="form-control" value="{{ cur[1] }}" title="Price per seat (INR)"></div>{% endfor %}
+<small class="text-muted">Count, then price (&#8377;) per seat.</small><button class="btn btn-sm btn-primary">Save seats</button></form></details>{% endif %}
+{{ act(url_for('toggle_ship', sid=s.id), 'Activate' if s.status == 'Inactive' else 'Deactivate', 'btn-outline-secondary') }}</td></tr>
+{% else %}<tr><td colspan="8" class="text-muted">No ships yet. Add your first ship above.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+
+<section id="captains" class="tab-pane">
+<div class="box"><h5>Create captain account</h5>
+<form method="post" action="{{ url_for('add_captain') }}" class="row g-2">
+  <div class="col-md-3"><input name="full_name" class="form-control" placeholder="Full name" required></div>
+  <div class="col-md-3"><input name="email" type="email" class="form-control" placeholder="Email" required></div>
+  <div class="col-md-3"><input name="mobile" class="form-control" placeholder="Mobile" required></div>
+  <div class="col-md-3"><input name="license_no" class="form-control" placeholder="License number" required></div>
+  <div class="col-md-3"><input name="username" class="form-control" placeholder="Username" required></div>
+  <div class="col-md-3"><input name="password" type="text" class="form-control" placeholder="Temporary password" required></div>
+  <div class="col-md-3"><button class="btn btn-primary w-100">Create captain</button></div>
+</form><small class="text-muted">Captain ID is generated automatically (example: 003CAP01).</small></div>
+<div class="box"><h5>Captains</h5><div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>Name</th><th>Captain ID</th><th>License</th><th>Username</th><th>Mobile</th><th>Current ship</th></tr></thead><tbody>
+{% for c in captains %}<tr><td>{{ c.full_name }}</td><td>{{ c.employee_id }}</td><td>{{ c.license_no }}</td><td>{{ c.username }}</td><td>{{ c.mobile }}</td><td>{{ c.ship_code or 'Available' }}</td></tr>
+{% else %}<tr><td colspan="6" class="text-muted">No captains yet.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+
+<section id="assign" class="tab-pane">
+<div class="box"><h5>Assign captain to ship</h5>
+<form method="post" action="{{ url_for('assign') }}" class="row g-2">
+  <div class="col-md-5"><select name="captain_id" class="form-select" required><option value="">Select captain</option>
+    {% for c in captains if not c.ship_code %}<option value="{{ c.id }}">{{ c.full_name }} ({{ c.employee_id }})</option>{% endfor %}</select></div>
+  <div class="col-md-5"><select name="ship_id" class="form-select" required><option value="">Select available ship</option>
+    {% for s in ships if s.status == 'Available' %}<option value="{{ s.id }}">{{ s.ship_id }} - {{ s.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><button class="btn btn-primary w-100">Assign</button></div>
+</form></div>
+<div class="box"><h5>Assignment history</h5><div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>Captain</th><th>Ship</th><th>Started</th><th>Ended</th><th>State</th></tr></thead><tbody>
+{% for a in history %}<tr><td>{{ a.captain }}</td><td>{{ a.ship_code }} - {{ a.ship_name }}</td><td>{{ a.started_at }}</td><td>{{ a.ended_at or '-' }}</td>
+<td>{% if a.active %}{{ badge('Assigned') }} {{ act(url_for('end_assign', aid=a.id), 'End assignment', 'btn-outline-danger', 'End this assignment?') }}{% else %}{{ badge('Ended') }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="text-muted">No assignments yet.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+
+{% if passenger %}
+<section id="bookings" class="tab-pane">
+<div class="box" id="vlist"><h5>Select a ship</h5>
+<div class="d-grid gap-2">{% for sh in ships %}<button type="button" class="btn btn-outline-primary d-flex justify-content-between align-items-center text-start vbtn" data-target="sp{{ sh.id }}">
+<span><b>{{ sh.ship_id }}</b> {{ sh.name }}</span><span class="badge text-bg-primary">{{ ship_pax.get(sh.id, [])|length }} booked</span></button>
+{% else %}<p class="text-muted mb-0">No ships yet.</p>{% endfor %}</div></div>
+{% for sh in ships %}{% set rows = ship_pax.get(sh.id, []) %}<div class="box vdetail" id="sp{{ sh.id }}">
+<button type="button" class="btn btn-sm btn-outline-primary mb-2 vback">&larr; All ships</button>
+<h5>{{ sh.ship_id }} {{ sh.name }}</h5>
+<p class="mb-2">{% for t in seat_types %}<span class="st me-1">{{ t }}: {{ rows|selectattr('seat_type','equalto',t)|list|length }} booked</span> {% endfor %}</p>
+<div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>Seat</th><th>Type</th><th>Travel date</th><th>Passenger</th><th>Age / Gender</th><th>Route</th><th>Booked by</th><th>Payment</th><th>Actions</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><b>{{ r.seat_no }}</b></td><td>{{ r.seat_type }}</td><td>{{ r.travel_date }}</td><td>{{ r.passenger_name }}</td><td>{{ r.age }} / {{ r.gender }}</td><td>{{ r.src }} to {{ r.dst }}</td><td>#{{ r.bid }} {{ r.customer }}</td>
+<td>{{ badge(r.pay_status) }}{% if r.pay_ref %} <small>{{ r.pay_ref }}</small>{% endif %}</td>
+<td>{% if r.pay_status == 'Submitted' %}{{ act(url_for('travel_confirm_payment', bid=r.bid), 'Confirm payment', 'btn-primary') }}{% endif %}
+{% if r.status == 'Pending' %}{{ act(url_for('booking_action', bid=r.bid, action='reject'), 'Reject', 'btn-outline-danger', 'Reject this whole booking?') }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="9" class="text-muted">0 bookings for this ship.</td></tr>{% endfor %}
+</tbody></table></div></div>{% endfor %}
+</section>
+{% else %}
+<section id="bookings" class="tab-pane"><div class="box"><h5>Customer bookings</h5><div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>#</th><th>Customer</th><th>Route</th><th>{{ 'Ship &amp; departure'|safe if passenger else 'Assigned ship' }}</th><th>Cargo</th><th>Weight (t)</th><th>Preferred date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+{% for b in bookings %}<tr><td>{{ b.id }}</td><td>{{ b.customer }}</td><td>{{ b.src }} to {{ b.dst }}</td><td>{% if passenger %}<b>{{ b.req_ship_code }}</b> {{ b.req_ship_name }}<br><small>{{ b.depart_time|clock }}</small>{% elif b.asg_ship_code %}<b>{{ b.asg_ship_code }}</b> {{ b.asg_ship_name }}<br><small class="text-muted">Captain: {{ b.asg_captain or '-' }} &middot; Voyage #{{ b.voyage_id }}</small>{% else %}<span class="text-muted">Not assigned yet</span>{% if b.req_ship_code %}<br><small class="text-muted">Requested: {{ b.req_ship_code }} {{ b.req_ship_name }}</small>{% endif %}{% endif %}</td><td>{% if b.booking_type == 'Travel' %}<b>Travel</b><br><small>Seats: {{ b.seats or '-' }}</small>{% else %}{{ b.description }}{% endif %}</td><td>{{ b.weight or '-' }}</td><td>{{ b.preferred_date }}</td><td>{{ badge(b.status) }}</td>
+<td>{% if b.booking_type == 'Travel' %}Payment: {{ badge(b.pay_status) }}{% if b.pay_ref %} <small>{{ b.pay_ref }}</small>{% endif %}
+{% if b.pay_status == 'Submitted' %}{{ act(url_for('travel_confirm_payment', bid=b.id), 'Confirm payment', 'btn-primary') }}{% endif %}
+{% if b.status == 'Pending' %}{{ act(url_for('booking_action', bid=b.id, action='reject'), 'Reject', 'btn-outline-danger', 'Reject this booking?') }}{% endif %}
+{% elif b.status == 'Pending' %}{{ act(url_for('booking_action', bid=b.id, action='approve'), 'Approve', 'btn-primary') }} {{ act(url_for('booking_action', bid=b.id, action='reject'), 'Reject', 'btn-outline-danger', 'Reject this booking?') }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="9" class="text-muted">No bookings yet.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+{% endif %}
+
+<section id="voyages" class="tab-pane">
+<div class="box"><h5>Create voyage from an approved booking</h5>
+<form method="post" action="{{ url_for('add_voyage') }}" class="row g-2">
+  <div class="col-md-4"><select name="booking_id" id="vbooking" class="form-select" required><option value="">Select approved booking</option>
+    {% for b in bookings if b.status == 'Approved' and not b.has_voyage %}<option value="{{ b.id }}" data-ship="{{ b.req_ship or '' }}">#{{ b.id }} {{ b.src }} to {{ b.dst }} - {{ b.customer }}{% if b.req_ship_code %} (wants {{ b.req_ship_code }}){% endif %}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><select name="ship_id" id="vship" class="form-select" required><option value="">Select ship (with captain)</option>
+    {% for s in ships if s.status == 'Assigned' %}<option value="{{ s.id }}">{{ s.ship_id }} - {{ s.name }} ({{ s.captain }}, at {{ s.port or 'no port' }})</option>{% endfor %}</select></div>
+  <div class="col-md-2"><input name="departure_date" type="date" class="form-control" required></div>
+  <div class="col-md-2"><input name="eta" type="date" class="form-control" required></div>
+  <div class="col-md-1"><button class="btn btn-primary w-100">Create</button></div>
+</form><small class="text-muted">Ports come from the booking and the ship the customer chose is pre-selected. The captain then marks Departed, Delayed or Arrived; cargo status follows automatically.</small></div>
+<div class="box"><h5>Voyages</h5><div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>#</th><th>Ship</th><th>Route</th><th>Departure</th><th>ETA</th><th>Voyage</th><th>Cargo status</th><th>Actions</th></tr></thead><tbody>
+{% for v in voyages %}<tr><td>{{ v.id }}</td><td>{{ v.ship_code }} - {{ v.ship_name }}</td><td>{{ v.src }} to {{ v.dst }}</td><td>{{ v.departure_date }}</td><td>{{ v.eta }}</td><td>{{ badge(v.status) }}</td>
+<td>{{ badge(v.cargo_status) }}</td>
+<td>{% if v.status in ('Planned','Ready') %}{{ act(url_for('voyage_action', vid=v.id, action='cancel'), 'Cancel', 'btn-outline-danger', 'Cancel this voyage?') }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="8" class="text-muted">No voyages yet. Approve a booking, then create one above.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+{% if not passenger %}<section id="updates" class="tab-pane">
+{% if voyages %}
+<div class="box" id="vlist"><h5>Select a voyage</h5>
+<div class="d-flex flex-wrap gap-2">{% for v in voyages %}<button type="button" class="btn btn-outline-primary vbtn" data-target="vd{{ v.id }}">Voyage {{ v.id }}</button>{% endfor %}</div>
+<p id="vhint" class="text-muted mt-3 mb-0">Click a voyage to see its full details: map, cargo status, photos and every update from the captain.</p></div>
+{% for v in voyages %}<div class="box vdetail" id="vd{{ v.id }}">
+<button type="button" class="btn btn-sm btn-outline-primary mb-2 vback">&larr; All voyages</button>
+<h5>Voyage {{ v.id }}: {{ v.src }} to {{ v.dst }} {{ badge(v.status) }} {{ badge(v.cargo_status) }}</h5>
+<p class="mb-2 text-muted">Ship {{ v.ship_code }} - {{ v.ship_name }} &middot; Departure {{ v.departure_date }} &middot; ETA {{ v.eta }}</p>
+{{ vmap(tracks.get(v.id, []), v.id, v.status in ('Ready','In Transit','Delayed')) }}
+<ul class="timeline">{% for u in updates.get(v.id, []) %}<li><b>{{ u.status }}</b> by {{ u.captain }} &middot; {{ u.created_at }}{% if u.latitude is not none %} &middot; {{ u.latitude }}, {{ u.longitude }} (<a href="https://www.openstreetmap.org/?mlat={{ u.latitude }}&mlon={{ u.longitude }}#map=6/{{ u.latitude }}/{{ u.longitude }}" target="_blank">map</a>){% endif %}{% if u.note %}<br>{{ u.note }}{% endif %}{% if u.photo %}<a href="{{ url_for('photo', upid=u.id) }}" target="_blank"><img class="thumb" src="{{ url_for('photo', upid=u.id) }}" alt="Captain photo"></a>{% endif %}</li>
+{% else %}<li class="text-muted">No updates from the captain yet.</li>{% endfor %}</ul></div>{% endfor %}
+{% else %}<div class="box text-muted">No voyages yet. Captain updates appear here once a voyage is created.</div>{% endif %}
+</section>{% endif %}
+{% endblock %}

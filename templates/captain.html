@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import badge, vmap %}
+{% block content %}
+{% if not ship %}<div class="box text-muted">No ship is assigned to you right now. Ask your Company Admin to assign one.</div>
+{% else %}
+<div class="box"><h5>My ship</h5>
+<p class="mb-0"><b>{{ ship.ship_id }}</b> &middot; {{ ship.name }} &middot; {{ ship.ship_type }} &middot; Capacity {{ ship.capacity }} t &middot; {{ badge(ship.status) }}</p></div>
+{% for v in voyages %}<div class="box">
+<h5>Voyage #{{ v.id }}: {{ v.src }} to {{ v.dst }} {{ badge(v.status) }}</h5>
+<p class="mb-2">Departure {{ v.departure_date }} &middot; ETA {{ v.eta }} &middot; Cargo: {{ v.description }} {{ badge(v.cargo_status) }}</p>
+{% if v.status in ('Ready','In Transit','Delayed') %}
+<div class="form-check form-switch mb-2"><input class="form-check-input auto-share" type="checkbox" id="share{{ v.id }}" data-url="{{ url_for('captain_live', vid=v.id) }}"><label class="form-check-label" for="share{{ v.id }}">Share my location automatically (every minute)</label> <small class="share-msg text-muted"></small></div>
+{% endif %}
+{% if v.status not in ('Completed','Cancelled') %}
+<p class="small text-muted mb-2">Steps: <b>Departed</b> &rarr; <b>Delayed</b> (only if needed) &rarr; <b>Arrived</b>. Arrived marks the cargo delivered and completes the voyage.</p>
+<form method="post" action="{{ url_for('captain_update', vid=v.id) }}" enctype="multipart/form-data" class="row g-2 mb-3">
+  <div class="col-md-4"><label class="form-label small mb-0">Voyage status</label><select name="status" class="form-select"><option value="">No change (only location / photo)</option>{% for s in next_status.get(v.status, []) %}<option>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-md-4"><label class="form-label small mb-0">Latitude</label><input name="latitude" type="number" step="any" class="form-control" placeholder="Latitude"></div>
+  <div class="col-md-4"><label class="form-label small mb-0">Longitude</label><input name="longitude" type="number" step="any" class="form-control" placeholder="Longitude"></div>
+  <div class="col-12"><input name="note" class="form-control" placeholder="Note (optional)"></div>
+  <div class="col-12"><button type="button" class="btn btn-outline-primary btn-sm btn-geo">Use my live location</button> <small class="geo-msg text-muted"></small></div>
+  <div class="col-md-8"><input name="photo" type="file" accept="image/*" capture="environment" class="form-control"><small class="text-muted">Optional: take a live photo (opens the camera on a phone).</small></div>
+  <div class="col-md-4"><button class="btn btn-primary w-100">Save update</button></div>
+</form>{% endif %}
+{{ vmap(tracks.get(v.id, []), v.id, v.status in ('Ready','In Transit','Delayed')) }}
+<ul class="timeline">{% for u in updates.get(v.id, []) %}<li><b>{{ u.status }}</b> &middot; {{ u.created_at }}{% if u.latitude is not none %} &middot; {{ u.latitude }}, {{ u.longitude }}{% endif %}{% if u.note %}<br>{{ u.note }}{% endif %}{% if u.photo %}<a href="{{ url_for('photo', upid=u.id) }}" target="_blank"><img class="thumb" src="{{ url_for('photo', upid=u.id) }}" alt="Voyage photo"></a>{% endif %}</li>
+{% else %}<li class="text-muted">No updates logged yet.</li>{% endfor %}</ul></div>
+{% else %}<div class="box text-muted">No voyages for your ship yet.</div>{% endfor %}
+{% endif %}
+{% endblock %}

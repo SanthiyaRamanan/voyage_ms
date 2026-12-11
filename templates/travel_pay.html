@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block content %}
+<a href="{{ url_for('customer') }}#trips">&larr; My trips</a>
+<div class="box mt-2" style="max-width:560px">
+  <h5>Pay for your trip <span class="st st-pending">Booking #{{ t.id }}</span></h5>
+  <p class="mb-1 text-muted">{{ t.company }} &middot; {{ t.ship_name }} &middot; {{ t.src }} to {{ t.dst }} &middot; {{ t.preferred_date }}</p>
+  <div class="fs-2 mb-3" style="color:#002366"><b>&#8377;{{ t.amount }}</b></div>
+
+  {% if t.pay_status == 'Paid' %}
+    <div class="alert alert-success mb-3"><b>Payment received.</b> Your seats are confirmed.</div>
+    <a class="btn btn-primary" href="{{ url_for('travel_receipt', bid=t.id) }}">View receipt</a>
+  {% elif t.pay_status == 'Submitted' %}
+    <div class="alert alert-info mb-0">Reference <b>{{ t.gateway_ref }}</b> received. Your seats are confirmed once the company verifies the payment.</div>
+  {% elif t.pay_status == 'Failed' %}
+    <div class="alert alert-secondary mb-0">This booking was cancelled.</div>
+  {% else %}
+    {% if mode == 'upi' and not upi_ready %}
+      <div class="alert alert-danger mb-0">Payments are not set up yet (UPI ID missing).</div>
+    {% else %}
+      <div class="text-center mb-3"><img src="{{ url_for('travel_qr', bid=t.id) }}" alt="UPI payment QR" width="260" height="260">
+        <div class="small text-muted mt-1">Scan with any UPI app. The amount is filled in for you.</div></div>
+      {% if mode == 'mock' %}
+        <div class="alert alert-warning small"><b>Test mode.</b> No real money moves.</div>
+        <form method="post" action="{{ url_for('travel_test_confirm', bid=t.id) }}" class="d-inline"><button class="btn btn-primary">Simulate successful payment</button></form>
+      {% else %}
+        <form method="post" action="{{ url_for('travel_reference', bid=t.id) }}" class="row g-2 align-items-end">
+          <div class="col-12"><label class="form-label small mb-0">After paying, enter the 12-digit UPI reference (UTR)</label>
+            <input name="reference" class="form-control" inputmode="numeric" pattern="\d{12}" maxlength="12" required></div>
+          <div class="col-auto"><button class="btn btn-primary">I have paid</button></div></form>
+      {% endif %}
+      <form method="post" action="{{ url_for('travel_cancel', bid=t.id) }}" class="d-inline ms-2" data-confirm="Cancel this booking and release the seats?"><button class="btn btn-outline-danger">Cancel</button></form>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

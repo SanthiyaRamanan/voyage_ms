@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block content %}
+<h4 class="mb-3" style="color:#002366">Subscription</h4>
+
+<div class="box">
+  {% if g.sub.status == 'Trial' %}
+    <h5>Free trial <span class="st st-pending">Trial</span></h5>
+    <p class="mb-0"><b>{{ g.sub.days_left }}</b> day{{ '' if g.sub.days_left == 1 else 's' }} left. Started {{ g.sub.trial_start }}, ends {{ g.sub.trial_end }}.</p>
+  {% elif g.sub.status == 'Active' %}
+    <h5>Subscription <span class="st st-approved">Active</span></h5>
+    <p class="mb-0">Paid until <b>{{ g.sub.paid_until }}</b> ({{ g.sub.days_left }} days left).</p>
+  {% else %}
+    <h5>Subscription <span class="st st-rejected">Expired</span></h5>
+    <p class="mb-0">Your free trial ended on {{ g.sub.trial_end }}. Subscribe to continue using the system.</p>
+  {% endif %}
+</div>
+
+<div class="box">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <h5 class="mb-0">Your cost</h5>
+    <form method="get" class="d-flex align-items-center gap-2">
+      <label class="small mb-0" for="months">Period</label>
+      <select id="months" name="months" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+        {% for m in billing_months %}<option value="{{ m }}" {{ 'selected' if m == months }}>{{ m }} month{{ '' if m == 1 else 's' }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+  <div class="table-responsive"><table class="table table-sm align-middle">
+    <thead><tr><th>Ship ID</th><th>Name</th>{% set seatwise = bill.lines and g.user.company_type == 'Passenger' %}<th class="text-end">{{ 'Seats' if seatwise else 'Capacity (t)' }}</th><th class="text-end">{{ 'Rate / seat / month' if seatwise else 'Rate / t / month' }}</th><th class="text-end">Per month</th></tr></thead><tbody>
+    {% for l in bill.lines %}<tr><td>{{ l.ship_id }}</td><td>{{ l.name }}</td><td class="text-end">{{ l.tons|int if seatwise else l.tons }}</td><td class="text-end">&#8377;{{ l.rate|inr }}</td><td class="text-end">&#8377;{{ l.monthly|inr }}</td></tr>
+    {% else %}<tr><td colspan="5" class="text-muted">No ships yet. Add ships in the Ships tab and the cost appears here.</td></tr>{% endfor %}
+    </tbody>
+    <tfoot>
+      <tr><th colspan="2">{{ bill.ships }} ship{{ '' if bill.ships == 1 else 's' }}</th><th class="text-end">{{ bill.tons|int if seatwise else bill.tons }}</th><th></th><th class="text-end">&#8377;{{ bill.monthly|inr }}</th></tr>
+      <tr><th colspan="4" class="text-end">Total for {{ bill.months }} month{{ '' if bill.months == 1 else 's' }}</th><th class="text-end fs-5">&#8377;{{ bill.total|inr }}</th></tr>
+    </tfoot>
+  </table></div>
+  <small class="text-muted">Cost = {{ 'seats x rate per seat' if seatwise else 'ship capacity (tonnes) x rate for its slab' }} x months. Inactive ships are not charged.</small>
+</div>
+
+<div class="box"><h5>Choose a plan and pay</h5>
+<form method="post" action="{{ url_for('subscription_pay') }}">
+  <input type="hidden" name="months" value="{{ months }}">
+  <div class="row g-3 mb-3">
+    {% if test_price %}<div class="col-md-6"><label class="d-block border rounded p-3 h-100" style="cursor:pointer">
+      <input type="radio" name="plan" value="test" class="form-check-input me-2" checked required>
+      <b>Test pack</b> <span class="st st-pending">Testing</span>
+      <div class="fs-4" style="color:#002366">&#8377;{{ test_price|inr }}</div>
+      <small class="text-muted">Flat price for 1 month, to check that payment works.</small></label></div>{% endif %}
+    <div class="col-md-6"><label class="d-block border rounded p-3 h-100" style="cursor:pointer">
+      <input type="radio" name="plan" value="fleet" class="form-check-input me-2" {{ '' if test_price else 'checked' }} required>
+      <b>Fleet plan</b>
+      <div class="fs-4" style="color:#002366">&#8377;{{ bill.total|inr }}</div>
+      <small class="text-muted">{{ bill.ships }} ship{{ '' if bill.ships == 1 else 's' }}, {{ bill.months }} month{{ '' if bill.months == 1 else 's' }} (as calculated above).</small></label></div>
+  </div>
+  <button class="btn btn-primary">Pay now</button>
+</form></div>
+
+{% if history %}<div class="box"><h5>Payment history</h5><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Order</th><th>Date</th><th>Plan</th><th>Months</th><th class="text-end">Amount</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for p in history %}<tr><td>#{{ p.id }}</td><td>{{ p.created_at }}</td><td>{{ 'Test pack' if p.plan == 'test' else 'Fleet plan' }}</td><td>{{ p.period_months }}</td><td class="text-end">&#8377;{{ p.amount|inr }}</td>
+  <td><span class="st st-{{ {'Paid':'approved','Failed':'rejected'}.get(p.status, 'pending') }}">{{ p.status }}</span></td>
+  <td><a href="{{ url_for('subscription_pay_page', pid=p.id) }}">Open</a></td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+
+{% if not seatwise %}<div class="box"><h5>Standard rate slabs</h5>
+  <table class="table table-sm mb-0" style="max-width:420px"><thead><tr><th>Ship capacity (t)</th><th class="text-end">&#8377; per tonne / month</th></tr></thead><tbody>
+  {% for r in rates %}<tr><td>{{ r.min_tons }} {% if r.max_tons is none %}and above{% else %}to below {{ r.max_tons }}{% endif %}</td><td class="text-end">&#8377;{{ r.price_per_ton|inr }}</td></tr>{% endfor %}
+  </tbody></table>
+</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block content %}
+<a href="{{ url_for('subscription') }}">&larr; Back to subscription</a>
+<div class="box mt-2" style="max-width:560px">
+  <h5>Payment <span class="st st-pending">{{ 'Test pack' if p.plan == 'test' else 'Fleet plan' }}</span></h5>
+  <p class="mb-1 text-muted">Order #{{ p.id }} &middot; {{ p.period_months }} month{{ '' if p.period_months == 1 else 's' }}</p>
+  <div class="fs-2 mb-3" style="color:#002366"><b>&#8377;{{ p.amount|inr }}</b></div>
+
+  {% if p.status == 'Paid' %}
+    <div class="alert alert-success mb-3"><b>Payment received.</b> Your subscription is active until <b>{{ sub.paid_until }}</b>.</div>
+    <a class="btn btn-primary" href="{{ url_for('company') }}">Go to dashboard</a>
+
+  {% elif p.status == 'Submitted' %}
+    <div class="alert alert-info mb-0">Reference <b>{{ p.gateway_ref }}</b> received. Your subscription starts as soon as the Super Admin confirms the payment.</div>
+
+  {% elif p.status == 'Failed' %}
+    <div class="alert alert-secondary mb-3">This order was cancelled.</div>
+    <a class="btn btn-primary" href="{{ url_for('subscription') }}">Start a new payment</a>
+
+  {% else %}
+    {% if mode == 'upi' and not upi_ready %}
+      <div class="alert alert-danger mb-0">Payments are not set up yet (UPI ID missing). Please contact the Super Admin.</div>
+    {% else %}
+      <div class="text-center mb-3">
+        <img src="{{ url_for('subscription_qr', pid=p.id) }}" alt="UPI payment QR" width="260" height="260">
+        <div class="small text-muted mt-1">Scan with any UPI app (GPay, PhonePe, Paytm, BHIM). The amount is filled in for you.</div>
+      </div>
+      {% if mode == 'mock' %}
+        <div class="alert alert-warning small"><b>Test mode.</b> No real money moves. Use the button below to simulate a successful payment.</div>
+        <form method="post" action="{{ url_for('subscription_test_confirm', pid=p.id) }}" class="d-inline"><button class="btn btn-primary">Simulate successful payment</button></form>
+      {% else %}
+        <form method="post" action="{{ url_for('subscription_reference', pid=p.id) }}" class="row g-2 align-items-end">
+          <div class="col-12"><label class="form-label small mb-0">After paying, enter the 12-digit UPI reference (UTR)</label>
+            <input name="reference" class="form-control" inputmode="numeric" pattern="\d{12}" maxlength="12" placeholder="e.g. 412345678901" required></div>
+          <div class="col-auto"><button class="btn btn-primary">I have paid</button></div>
+        </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('subscription_cancel', pid=p.id) }}" class="d-inline ms-2" data-confirm="Cancel this payment?"><button class="btn btn-outline-danger">Cancel</button></form>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

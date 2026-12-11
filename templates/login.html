@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block body %}
+<div class="auth-bg">
+  <div class="login-wrap">
+  <div class="hero"><h1>Cargo on the move, always in sight.</h1><p>Book a ship, follow the voyage on the map and keep your receipt in one place.</p></div>
+  <div class="auth-card">
+    {% for cat, m in get_flashed_messages(with_categories=true) %}<div class="alert alert-{{ cat }}">{{ m }}</div>{% endfor %}
+    <div class="box">
+      <h4 class="mb-1" style="color:#002366">Sign in</h4>
+      <p class="text-muted">Manage ships, bookings and voyages in one place.</p>
+      <form method="post">
+        <label class="form-label">Company ID <small class="text-muted">(captains only)</small></label>
+        <input name="company_code" class="form-control mb-3" placeholder="XXXA001">
+        <label class="form-label">Username</label>
+        <input name="username" class="form-control mb-3" required>
+        <label class="form-label">Password</label>
+        <input name="password" type="password" class="form-control mb-3" required>
+        <button class="btn btn-primary w-100">Log in</button>
+      </form>
+      <hr>
+      <div class="d-flex justify-content-between small">
+        <a href="{{ url_for('register_company') }}">Register a shipping company</a>
+        <a href="{{ url_for('register_customer') }}">Create customer account</a>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+{% endblock %}

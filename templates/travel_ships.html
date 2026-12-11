@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block content %}
+<a href="{{ url_for('travel_companies') }}">&larr; All companies</a>
+<div class="box mt-2"><h4 class="mb-0" style="color:#002366">{{ co.name }}</h4><div class="text-muted">{{ co.city }}, {{ co.country }}</div></div>
+<div class="box"><h5>Where and when are you travelling?</h5>
+<form method="get" class="row g-2">
+  <div class="col-md-3"><select name="source_port_id" class="form-select" required><option value="">From</option>{% for p in ports %}<option value="{{ p.id }}" {{ 'selected' if src == p.id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><select name="dest_port_id" class="form-select" required><option value="">To</option>{% for p in ports %}<option value="{{ p.id }}" {{ 'selected' if dst == p.id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><input name="travel_date" type="date" class="form-control" value="{{ tdate }}" required></div>
+  <div class="col-md-3"><button class="btn btn-primary w-100">Show ships</button></div>
+</form></div>
+{% if ships is not none %}<div class="box"><h5>Passenger ships on {{ tdate }}</h5>
+{% if ships %}<div class="row g-3">{% for s in ships %}<div class="col-md-6 col-lg-4"><div class="ship-card">
+  <b style="color:#002366">{{ s.name }}</b><span class="small text-muted">{{ s.ship_id }} &middot; {{ s.ship_type }}</span>
+  <span><b>{{ s.depart_time|clock }}</b> &rarr; <b>{{ s.arrive_time|clock }}</b>{% if s.arrive_day %} (+{{ s.arrive_day }} day){% endif %}</span>
+  {% for r in s.left %}<span>{{ r.seat_type }}: <b>{{ r.free }}</b> of {{ r.total }} free &middot; from &#8377;{{ r.price }}</span>{% else %}<span class="text-muted">Seats not set up yet.</span>{% endfor %}
+  {% if s.left %}<a class="btn btn-primary btn-sm mt-2" href="{{ url_for('travel_seat_page', sid=s.id, travel_date=tdate, source_port_id=src, dest_port_id=dst) }}">Choose seats</a>{% endif %}
+</div></div>{% endfor %}</div>
+{% else %}<p class="text-muted mb-0">No ship sails this route on that date. Try another route or date.</p>{% endif %}</div>{% endif %}
+{% endblock %}

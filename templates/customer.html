@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import badge, tabs, act, vmap %}
+{% block content %}
+{{ tabs([('home','New booking'),('companies','Cargo: companies'),('bookings','Cargo bookings'),('trips','My trips'),('track','Track shipment')]) }}
+{% for n in notices %}<div class="alert alert-info">&#128276; <b>{{ n.t.ship_name }}</b> leaves {{ n.t.src }} at <b>{{ n.dep.strftime('%I:%M %p, %d %b') }}</b> ({{ n.left }}). Reaches {{ n.t.dst }} {{ n.arr.strftime('%I:%M %p, %d %b') }}. Seats: {{ n.t.seats }}</div>{% endfor %}
+
+<section id="home" class="tab-pane">
+<h5 class="mb-3" style="color:#002366">What would you like to book?</h5>
+<div class="row g-3">
+  <div class="col-md-5"><button type="button" data-tab="companies" class="category-card w-100"><span class="cat-icon">&#128230;</span><b>Cargo</b><span>Ship goods by tonnes. Choose a company, ship and booking date.</span></button></div>
+  <div class="col-md-5"><a href="{{ url_for('travel_companies') }}" class="category-card w-100"><span class="cat-icon">&#128674;</span><b>Travel</b><span>Book passenger seats or cabins on a ship.</span></a></div>
+</div></section>
+
+<section id="trips" class="tab-pane"><div class="box"><h5>My trips</h5><div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>#</th><th>Company</th><th>Ship</th><th>Route</th><th>Travel date</th><th>Seats</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
+{% for t in trips %}<tr><td>{{ t.id }}</td><td>{{ t.company }}</td><td>{{ t.ship_code }} {{ t.ship_name }}</td><td>{{ t.src }} to {{ t.dst }}</td><td>{{ t.preferred_date }}<br><small>{{ t.depart_time|clock }}</small></td><td>{{ t.seats or '-' }}</td><td>&#8377;{{ t.amount }}</td><td>{{ badge(t.status) }} {{ badge(t.pay_status) }}</td>
+<td>{% if t.pay_status == 'Paid' %}<a class="btn btn-sm btn-primary" href="{{ url_for('travel_receipt', bid=t.id) }}">Receipt</a>{% elif t.pay_status in ('Created','Submitted') and t.status == 'Pending' %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('travel_pay_page', bid=t.id) }}">Pay</a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="9" class="text-muted">No trips yet. Choose Travel under New booking.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+
+
+<section id="companies" class="tab-pane">
+<h5 class="mb-3" style="color:#002366">Choose a shipping company</h5>
+<div class="row g-3">{% for c in companies %}
+  <div class="col-6 col-md-4 col-lg-3"><a class="company-card" href="{{ url_for('company_ships', cid=c.id) }}">
+    <div class="logo-wrap">{% if c.logo %}<img src="{{ url_for('company_logo', cid=c.id) }}" alt="{{ c.name }} logo">{% else %}<span class="logo-ph">{{ c.name[:1] }}</span>{% endif %}</div>
+    <div class="cc-body"><b>{{ c.name }}</b><span>{{ c.city }}, {{ c.country }}</span><span class="cc-ships">{{ c.ships }} ship{{ '' if c.ships == 1 else 's' }} available</span></div>
+  </a></div>
+{% else %}<div class="col-12"><div class="box text-muted">No approved companies yet.</div></div>{% endfor %}</div>
+</section>
+
+<section id="bookings" class="tab-pane"><div class="box"><h5>My bookings</h5><div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>#</th><th>Company</th><th>Ship</th><th>Route</th><th>Cargo</th><th>Weight (t)</th><th>Preferred date</th><th>Status</th><th>Cargo status</th><th></th></tr></thead><tbody>
+{% for b in bookings %}<tr><td>{{ b.id }}</td><td>{{ b.company }}</td><td>{{ b.ship_code or '-' }}{% if b.ship_name %} {{ b.ship_name }}{% endif %}</td><td>{{ b.src }} to {{ b.dst }}</td><td>{{ b.description }}</td><td>{{ b.weight }}</td><td>{{ b.preferred_date }}</td><td>{{ badge(b.status) }}</td><td>{{ badge(b.cargo_status) }}</td>
+<td>{% if b.status == 'Pending' %}{{ act(url_for('cancel_booking', bid=b.id), 'Cancel', 'btn-outline-danger', 'Cancel this booking?') }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="10" class="text-muted">No bookings yet. Open Shipping companies and choose one to start.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+
+<section id="track" class="tab-pane">
+{% if voyages %}<div class="box" id="vlist"><h5>Select a booking</h5>
+<div class="d-grid gap-2">{% for v in voyages %}<button type="button" class="btn btn-outline-primary text-start vbtn" data-target="bk{{ v.id }}"><b>Booking #{{ v.booking_id }}</b>: {{ v.src }} to {{ v.dst }} &rsaquo;</button>{% endfor %}</div></div>{% endif %}
+{% for v in voyages %}<div class="box vdetail" id="bk{{ v.id }}">
+<button type="button" class="btn btn-sm btn-outline-primary mb-2 vback">&larr; All bookings</button><h5>Booking #{{ v.booking_id }}: {{ v.src }} to {{ v.dst }}</h5>
+<p class="mb-2">Ship {{ v.ship_code }} ({{ v.ship_name }}) &middot; Departure {{ v.departure_date }} &middot; ETA {{ v.eta }}</p>
+<p>Voyage {{ badge(v.status) }} &nbsp; Cargo {{ badge(v.cargo_status) }}</p>
+{{ vmap(tracks.get(v.id, []), v.id, v.status in ('Ready','In Transit','Delayed')) }}
+<ul class="timeline">{% for u in updates.get(v.id, []) %}<li><b>{{ u.status }}</b> &middot; {{ u.created_at }}{% if u.latitude is not none %} &middot; {{ u.latitude }}, {{ u.longitude }}{% endif %}{% if u.note %}<br>{{ u.note }}{% endif %}</li>
+{% else %}<li class="text-muted">No updates from the captain yet.</li>{% endfor %}</ul></div>
+{% else %}<div class="box text-muted">No shipments to track yet. A voyage appears here after your booking is approved and scheduled.</div>{% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<a href="{{ url_for('customer') }}">&larr; Back</a>
+<h5 class="my-3" style="color:#002366">Travel: choose a shipping company</h5>
+<div class="row g-3">{% for c in companies %}
+  <div class="col-6 col-md-4 col-lg-3"><a class="company-card" href="{{ url_for('travel_ships', cid=c.id) }}">
+    <div class="logo-wrap">{% if c.logo %}<img src="{{ url_for('company_logo', cid=c.id) }}" alt="{{ c.name }} logo">{% else %}<span class="logo-ph">{{ c.name[:1] }}</span>{% endif %}</div>
+    <div class="cc-body"><b>{{ c.name }}</b><span>{{ c.city }}, {{ c.country }}</span><span class="cc-ships">{{ c.ships }} passenger ship{{ '' if c.ships == 1 else 's' }}</span></div>
+  </a></div>
+{% else %}<div class="col-12"><div class="box text-muted">No company has a passenger ship yet.</div></div>{% endfor %}</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import badge, stat, tabs, act %}
+{% block content %}
+{{ tabs([('overview','Overview'),('companies','Companies'),('payments','Payments' ~ (' (%d)' % alerts|length if alerts else ''))]) }}
+<section id="overview" class="tab-pane">
+{% if alerts %}<div class="alert alert-warning">&#128276; <b>{{ alerts|length }} new payment notification{{ '' if alerts|length == 1 else 's' }}</b>
+<ul class="mb-2">{% for p in alerts[:5] %}<li><b>{{ p.company }}</b> {{ 'paid' if p.status == 'Paid' else 'submitted a payment of' }} &#8377;{{ p.amount|inr }}{% if p.status == 'Submitted' %} (waiting for your confirmation){% endif %}</li>{% endfor %}</ul>
+<button type="button" class="btn btn-sm btn-primary" data-tab="payments">View payments</button>
+<form method="post" action="{{ url_for('admin_payments_seen') }}" class="d-inline"><button class="btn btn-sm btn-outline-primary">Mark as read</button></form></div>{% endif %}
+<div class="row g-3 mb-3">{% for k, v in counts.items() %}{{ stat(k, v) }}{% endfor %}</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-6"><div class="stat"><b>&#8377;{{ money_in.total|inr }}</b><span>Total subscription income</span></div></div>
+  <div class="col-md-6"><div class="stat"><b>&#8377;{{ money_in.month|inr }}</b><span>Received this month</span></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-5"><div class="box h-100"><h5>Fleet by ship type</h5>
+  {% set top = ship_stats[0].n if ship_stats else 1 %}
+  {% for r in ship_stats %}<div class="d-flex justify-content-between small"><span>{{ r.label }}</span><b>{{ r.n }}</b></div>
+  <div class="progress mb-2" style="height:10px"><div class="progress-bar" style="width:{{ (100 * r.n / top)|round }}%"></div></div>
+  {% else %}<p class="text-muted mb-0">No ships yet.</p>{% endfor %}</div></div>
+  <div class="col-lg-7"><div class="box h-100"><h5>Subscriptions (ending soonest first)</h5><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Company</th><th>Type</th><th>Ships</th><th>Plan</th><th>Days left</th></tr></thead><tbody>
+  {% for r in subs %}<tr><td>{{ r.name }}</td><td>{{ r.company_type }}</td><td>{{ r.ships }}</td><td><span class="st st-{{ {'Active':'approved','Expired':'rejected'}.get(r.state, 'pending') }}">{{ r.state }}</span></td><td>{{ r.days if r.days >= 0 else 0 }}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-muted">No approved companies yet.</td></tr>{% endfor %}
+  </tbody></table></div></div></div>
+</div></section>
+<section id="payments" class="tab-pane"><div class="box"><h5>Company payments</h5><div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>Order</th><th>Company</th><th>Amount</th><th>Months</th><th>Date</th><th>Reference</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+{% for p in payments %}<tr><td>#{{ p.id }}</td><td>{{ p.company }}</td><td>&#8377;{{ p.amount|inr }}</td><td>{{ p.period_months }}</td><td>{{ p.paid_at or p.created_at }}</td><td>{{ p.gateway_ref or '-' }}</td><td>{{ badge(p.status) }}</td>
+<td>{% if p.status == 'Submitted' %}{{ act(url_for('admin_payment_action', pid=p.id, action='confirm'), 'Confirm', 'btn-primary') }} {{ act(url_for('admin_payment_action', pid=p.id, action='reject'), 'Reject', 'btn-outline-danger', 'Reject this payment?') }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="8" class="text-muted">No payments yet.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+<section id="companies" class="tab-pane"><div class="box"><h5>Company registrations</h5>
+<div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>Company ID</th><th>Name</th><th>Location</th><th>Admin</th><th>Contact</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+{% for c in companies %}<tr>
+<td>{{ c.company_id or '-' }}</td><td>{% if c.logo %}<img class="logo-sm" src="{{ url_for('company_logo', cid=c.id) }}" alt="">{% endif %}{{ c.name }}</td><td>{{ c.city }}, {{ c.country }}</td>
+<td>{{ c.admin_name }}<br><small class="text-muted">{{ c.admin_email }}</small></td><td>{{ c.email }}<br><small>{{ c.phone }}</small></td>
+<td>{{ badge(c.status) }}</td>
+<td>{% if c.status == 'Pending' %}{{ act(url_for('admin_company_action', cid=c.id, action='approve'), 'Approve', 'btn-primary') }} {{ act(url_for('admin_company_action', cid=c.id, action='reject'), 'Reject', 'btn-outline-danger', 'Reject this company?') }}
+{% elif c.status == 'Approved' %}{{ act(url_for('admin_company_action', cid=c.id, action='suspend'), 'Suspend', 'btn-outline-danger', 'Suspend this company?') }}
+{% elif c.status == 'Suspended' %}{{ act(url_for('admin_company_action', cid=c.id, action='reactivate'), 'Reactivate', 'btn-primary') }}{% endif %}</td>
+</tr>{% else %}<tr><td colspan="7" class="text-muted">No companies have registered yet.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+{% endblock %}

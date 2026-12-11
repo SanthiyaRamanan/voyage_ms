@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block body %}
+<div class="auth-bg"><div class="auth-card wide">
+  {% for cat, m in get_flashed_messages(with_categories=true) %}<div class="alert alert-{{ cat }}">{{ m }}</div>{% endfor %}
+  <div class="box">
+    <h4 style="color:#002366">Register your shipping company</h4>
+    <p class="text-muted">The Super Admin reviews your request. You can log in after approval.</p>
+    <form method="post" enctype="multipart/form-data"><div class="row g-3">
+      <div class="col-12"><h6>Company details</h6></div>
+      <div class="col-12"><label class="form-label small mb-0">Company type</label><select name="company_type" class="form-select" required><option value="">Select type</option><option value="Cargo">Cargo (goods shipping)</option><option value="Passenger">Passenger (travel / seat booking)</option></select></div>
+      <div class="col-12"><input name="name" class="form-control" placeholder="Company name" required><small class="text-muted">Your registration ID is generated automatically after approval.</small></div>
+      <div class="col-md-6"><input name="country" class="form-control" placeholder="Country" required></div>
+      <div class="col-md-6"><input name="city" class="form-control" placeholder="City" required></div>
+      <div class="col-12"><input name="address" class="form-control" placeholder="Office address" required></div>
+      <div class="col-12"><label class="form-label small mb-0">Company logo (shown to customers)</label><input name="logo" type="file" accept="image/*" class="form-control" required></div>
+      <div class="col-md-6"><input name="email" type="email" class="form-control" placeholder="Company email" required></div>
+      <div class="col-md-6"><input name="phone" class="form-control" placeholder="Phone" required></div>
+      <div class="col-12"><h6 class="mt-2">Admin details</h6></div>
+      <div class="col-md-4"><input name="admin_name" class="form-control" placeholder="Admin name" required></div>
+      <div class="col-md-4"><input name="admin_email" type="email" class="form-control" placeholder="Admin email" required></div>
+      <div class="col-md-4"><input name="admin_mobile" class="form-control" placeholder="Admin mobile" required></div>
+      <div class="col-md-4"><input name="username" class="form-control" placeholder="Username" required></div>
+      <div class="col-md-4"><input name="password" type="password" class="form-control" placeholder="Password" required></div>
+      <div class="col-md-4"><input name="confirm" type="password" class="form-control" placeholder="Confirm password" required></div>
+      <div class="col-12"><button class="btn btn-primary">Submit registration</button> <a class="ms-2" href="{{ url_for('login') }}">Back to login</a></div>
+    </div></form>
+  </div>
+</div></div>
+{% endblock %}

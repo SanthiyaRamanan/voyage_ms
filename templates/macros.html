@@ -1,0 +1,7 @@
+{% macro badge(s) %}<span class="st st-{{ (s or '')|lower|replace(' ','-') }}">{{ s }}</span>{% endmacro %}
+{% macro stat(label, value) %}<div class="col-6 col-md-4 col-lg-2"><div class="stat"><b>{{ value }}</b><span>{{ label }}</span></div></div>{% endmacro %}
+{% macro tabs(items) %}<ul class="nav nav-pills tabs mb-3 flex-wrap gap-1">{% for id, label in items %}<li><button type="button" class="nav-link" data-tab="{{ id }}">{{ label }}</button></li>{% endfor %}</ul>{% endmacro %}
+{% macro vmap(points, vid, live=false) %}{% if points or live %}<div class="voyage-map" data-vid="{{ vid }}" data-live="{{ 1 if live else 0 }}" data-points='{{ points|tojson }}'></div>
+<a class="small gmap-link" target="_blank"{% if points %} href="https://www.google.com/maps?q={{ points[-1].lat }},{{ points[-1].lng }}"{% else %} hidden{% endif %}>Open latest location in Google Maps</a><span class="small text-muted live-msg"></span>
+{% else %}<div class="text-muted small mb-2">No location reported yet.</div>{% endif %}{% endmacro %}
+{% macro act(url, label, cls='btn-outline-primary', ask=None) %}<form method="post" action="{{ url }}" class="d-inline"{% if ask %} data-confirm="{{ ask }}"{% endif %}><button class="btn btn-sm {{ cls }}">{{ label }}</button></form>{% endmacro %}

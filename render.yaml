@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: voyage-ms
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: PAYMENT_MODE
+        value: mock
+      - key: UPI_ID
+        sync: false
+      - key: UPI_NAME
+        value: Voyage Management
+      - key: TEST_PACK_PRICE
+        value: "1"
