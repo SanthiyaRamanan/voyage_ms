@@ -10,6 +10,17 @@
     var h = location.hash.slice(1);
     show(document.getElementById(h) ? h : btns[0].dataset.tab);
   }
+  function filterTable(sel) {                                         // Super Admin: search + role filter
+    var q = document.querySelector('[data-filter="' + sel + '"]'), r = document.querySelector('[data-role-filter="' + sel + '"]');
+    var text = q ? q.value.toLowerCase() : '', role = r ? r.value : '';
+    document.querySelectorAll(sel + ' tbody tr[data-role]').forEach(function (tr) {
+      tr.style.display = (!role || tr.dataset.role === role) && tr.textContent.toLowerCase().indexOf(text) > -1 ? '' : 'none';
+    });
+  }
+  document.querySelectorAll('[data-filter],[data-role-filter]').forEach(function (el) {
+    var sel = el.dataset.filter || el.dataset.roleFilter;
+    el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { filterTable(sel); });
+  });
   document.querySelectorAll('form[data-confirm]').forEach(function (f) {
     f.addEventListener('submit', function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
   });
