@@ -31,6 +31,16 @@
   body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .rc-wrap{overflow:visible}.rc-main::after,.rc-stub::before{background:#fff}
 }
+@media (max-width:800px){
+  .rc-wrap{overflow-x:visible}
+  .rc{flex-direction:column;width:100%;max-width:380px}
+  .rc-main{flex:none;border-radius:22px 22px 0 0}
+  .rc-stub{flex:none;border-left:0;border-top:3px dashed #0b1b3a;border-radius:0 0 22px 22px}
+  .rc-main::after,.rc-stub::before{display:none}
+  .rc-body{flex-wrap:wrap}
+  .rc-fields{flex:1 1 100%}
+  .rc-mid,.rc-qr{flex:1 1 45%}
+}
 </style>
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 no-print">
