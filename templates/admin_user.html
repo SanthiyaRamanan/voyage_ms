@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import badge %}
+{% block title %}{{ u.full_name }} · Sea Sync{% endblock %}
+{% block content %}
+<a href="{{ url_for('admin') }}#users" class="btn btn-sm btn-outline-primary mb-3">&larr; All users</a>
+<div class="box"><h4 class="mb-1">{{ u.full_name }} {{ badge('Active' if u.is_active else 'Inactive') }}</h4>
+<div class="text-muted mb-3">{{ u.role|replace('_',' ')|title }} &middot; @{{ u.username }}</div>
+<table class="table table-sm mb-0">
+<tr><th style="width:30%">Email</th><td>{{ u.email or '-' }}</td></tr>
+<tr><th>Mobile</th><td>{{ u.mobile or '-' }}</td></tr>
+{% if u.company_id %}<tr><th>Company</th><td><a href="{{ url_for('admin_company', cid=u.company_id) }}">{{ u.company }}</a> {% if u.ccode %}({{ u.ccode }}){% endif %}</td></tr>{% endif %}
+{% if u.employee_id %}<tr><th>Employee ID</th><td>{{ u.employee_id }}</td></tr>{% endif %}
+{% if u.license_no %}<tr><th>Licence no.</th><td>{{ u.license_no }}</td></tr>{% endif %}
+<tr><th>Joined</th><td>{{ u.created_at.strftime('%d %b %Y, %I:%M %p') if u.created_at else '-' }}</td></tr>
+</table></div>
+{% if u.role == 'customer' %}<div class="box"><h5>Bookings ({{ bookings|length }})</h5><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+<thead><tr><th>#</th><th>Company</th><th>Type</th><th>Route</th><th>Details</th><th>Date</th><th>Payment</th><th>Status</th></tr></thead><tbody>
+{% for b in bookings %}<tr><td>{{ b.id }}</td><td><a href="{{ url_for('admin_company', cid=b.cid) }}">{{ b.company }}</a></td><td>{{ b.booking_type }}</td><td>{{ b.src }} &rarr; {{ b.dst }}</td>
+<td>{{ b.description or '-' }}{% if b.weight %}<br><small>{{ b.weight }} t</small>{% endif %}</td><td>{{ b.preferred_date or '-' }}</td><td>{{ badge(b.pay_status) if b.pay_status else '-' }}</td><td>{{ badge(b.status) }}</td></tr>
+{% else %}<tr><td colspan="8" class="text-muted">No bookings yet.</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+{% if u.role == 'captain' %}<div class="box"><h5>Ship assignments</h5><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+<thead><tr><th>Ship</th><th>From</th><th>To</th><th>Status</th></tr></thead><tbody>
+{% for a in assignments %}<tr><td>{{ a.ship_code }} &middot; {{ a.ship_name }}</td><td>{{ a.started_at }}</td><td>{{ a.ended_at or '-' }}</td><td>{{ badge('Active' if a.active else 'Inactive') }}</td></tr>
+{% else %}<tr><td colspan="4" class="text-muted">Never assigned to a ship.</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+{% endblock %}
